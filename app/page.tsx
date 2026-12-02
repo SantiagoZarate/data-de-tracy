@@ -16,7 +16,6 @@ import { CountryFlag, countryNames } from "@/src/ui/country-flag.tsx";
 import { StoryFilterForm } from "@/src/ui/story-filter-form.tsx";
 import { StoryPagination } from "@/src/ui/story-pagination.tsx";
 import { parseStoryFilters, parseStorySort, storyPageHref } from "@/src/ui/story-page-url.ts";
-import { ThemeSwitcher } from "@/src/ui/theme-switcher.tsx";
 
 const PAGE_SIZE = 12;
 
@@ -43,7 +42,6 @@ export default function Home({ searchParams }: PageProps<"/">) {
     <main className="page-shell">
       <header className="page-header">
         <h1 className="page-title">Historias</h1>
-        <ThemeSwitcher />
       </header>
 
       <Suspense fallback={<p className="metadata">Cargando Historias…</p>}>

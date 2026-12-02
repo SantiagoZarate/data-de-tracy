@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { AppPreferences } from "@/src/ui/app-preferences.tsx";
 import { ReactGrab } from "@/src/ui/react-grab.tsx";
+import { SiteLayout } from "@/src/ui/site-layout.tsx";
 import "./globals.css";
 
 const geistSans = Geist({
@@ -32,10 +33,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <GlimmProvider palette="prism">
           <InterceptLinks />
           <AppPreferences>
-            <div className="border-b bg-muted px-6 py-2.5 text-center text-sm text-muted-foreground">
-              Sitio hecho por fans. No es oficial ni está asociado al podcast.
-            </div>
-            {children}
+            <SiteLayout>{children}</SiteLayout>
           </AppPreferences>
           {process.env.NODE_ENV === "development" && <ReactGrab />}
         </GlimmProvider>

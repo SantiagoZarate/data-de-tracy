@@ -98,7 +98,7 @@ export function SiteLayout({ children }: { children: ReactNode }) {
       <div className="site-content">
         <div className="site-chat-slot" inert={!isChatOpen}>
           <div className="min-h-0">
-            <StoryChatPanel ref={panelRef} />
+            <StoryChatPanel ref={panelRef} onClose={closeChat} />
           </div>
         </div>
         <div className="site-outlet @container min-w-0">{children}</div>

@@ -1,7 +1,7 @@
 import type { Ref } from "react";
 import { StoryConversation } from "./story-conversation.tsx";
 
-export function StoryChatPanel({ ref }: { ref: Ref<HTMLElement> }) {
+export function StoryChatPanel({ ref, onClose }: { ref: Ref<HTMLElement>; onClose: () => void }) {
   return (
     <aside
       ref={ref}
@@ -10,7 +10,7 @@ export function StoryChatPanel({ ref }: { ref: Ref<HTMLElement> }) {
       tabIndex={-1}
       className="story-chat-panel flex flex-col border-b bg-card outline-none lg:border-b-0 lg:border-l"
     >
-      <StoryConversation />
+      <StoryConversation onClose={onClose} />
     </aside>
   );
 }

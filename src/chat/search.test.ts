@@ -23,6 +23,20 @@ function mockEmbeddings() {
   });
 }
 
+function mockChat(...outputs: object[]) {
+  return new MockLanguageModelV4({
+    doGenerate: outputs.map((output) => ({
+      content: [{ type: "text", text: JSON.stringify(output) }],
+      finishReason: { unified: "stop", raw: undefined },
+      usage: {
+        inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
+        outputTokens: { total: 20, text: 20, reasoning: undefined },
+      },
+      warnings: [],
+    })),
+  });
+}
+
 const episode: ProcessedEpisode = {
   status: "processed",
   videoId: "muestra0123",
@@ -80,27 +94,13 @@ test("fusiona FTS y vectores, aplica filtros y devuelve solo Candidatas del cat�
     [100, 100],
   );
 
-  const chatModel = new MockLanguageModelV4({
-    doGenerate: async () => ({
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify({
-            candidates: [
-              { id: combined[2].id, match: "strong", reason: "No cumple los filtros." },
-              { id: combined[0].id, match: "strong", reason: "El pasillo estaba a oscuras." },
-              { id: combined[0].id, match: "strong", reason: "Duplicada." },
-            ],
-          }),
-        },
-      ],
-      finishReason: { unified: "stop", raw: undefined },
-      usage: {
-        inputTokens: { total: 10, noCache: 10, cacheRead: undefined, cacheWrite: undefined },
-        outputTokens: { total: 20, text: 20, reasoning: undefined },
-      },
-      warnings: [],
-    }),
+  const chatModel = mockChat({
+    candidates: [
+      { id: combined[2].id, match: "strong", reason: "No cumple los filtros." },
+      { id: combined[0].id, match: "strong", reason: "El pasillo estaba a oscuras." },
+      { id: combined[0].id, match: "strong", reason: "Duplicada." },
+    ],
+    question: null,
   });
   const result = await findCandidates({
     db,
@@ -111,7 +111,7 @@ test("fusiona FTS y vectores, aplica filtros y devuelve solo Candidatas del cat�
     abortSignal: new AbortController().signal,
   });
   assert.deepEqual(result, {
-    lessLikely: false,
+    question: null,
     stories: [
       {
         episodeNumber: 100,
@@ -123,6 +123,7 @@ test("fusiona FTS y vectores, aplica filtros y devuelve solo Candidatas del cat�
         summary: episode.stories[0].summary,
         startSeconds: 42,
         videoId: episode.videoId,
+        match: "strong",
         reason: "El pasillo estaba a oscuras.",
       },
     ],
@@ -130,6 +131,125 @@ test("fusiona FTS y vectores, aplica filtros y devuelve solo Candidatas del cat�
   const modelInput = JSON.stringify(chatModel.doGenerateCalls[0].prompt);
   assert.match(modelInput, /El pasillo estaba a oscuras/);
   assert.doesNotMatch(modelInput, /Texto privado del final|encierro|Otro pasillo/);
+});
+
+test("busca con las pistas corregidas y mantiene la pregunta anterior para el ranking", async (t) => {
+  const { db, close } = await createTestDb();
+  t.after(close);
+  const embeddingModel = mockEmbeddings();
+  await saveEpisode(db, episode, embeddingModel);
+  await saveEpisode(
+    db,
+    {
+      ...episode,
+      videoId: "muestra0456",
+      number: 101,
+      stories: [{ ...episode.stories[0], title: "Pasillo en México", storyCountry: "MX" }],
+    },
+    embeddingModel,
+  );
+  const [corrected] = await searchStories(db, "Pasillo del episodio #101", matchingVector);
+  const description = "Pasillo a oscuras en México, episodio #101";
+  const question = "¿En qué país ocurría la Historia?";
+  const chatModel = mockChat({
+    candidates: [{ id: corrected.id, match: "strong", reason: "El pasillo estaba a oscuras." }],
+    question: null,
+  });
+  const result = await findCandidates({
+    db,
+    description,
+    history: [
+      { role: "user", text: "Un pasillo a oscuras en el episodio #100" },
+      { role: "assistant", text: question },
+    ],
+    embeddingModel,
+    chatModel,
+    abortSignal: new AbortController().signal,
+  });
+
+  assert.deepEqual(embeddingModel.doEmbedCalls.at(-1)?.values, [description]);
+  assert.deepEqual(
+    result.stories.map(({ episodeNumber }) => episodeNumber),
+    [101],
+  );
+  assert.equal(result.question, null);
+  const [ranking] = chatModel.doGenerateCalls.map(({ prompt }) => JSON.stringify(prompt));
+  assert.ok(ranking.includes(question));
+  assert.match(ranking, /Pasillo en México/);
+  assert.doesNotMatch(ranking, /#100|Oscuridad en el pasillo/);
+});
+
+test("ordena hasta cinco Candidatas con las fuertes primero y permite repreguntar", async (t) => {
+  const { db, close } = await createTestDb();
+  t.after(close);
+  await saveEpisode(db, {
+    ...episode,
+    stories: Array.from({ length: 5 }, (_, index) => ({
+      ...episode.stories[0],
+      title: `Pasillo ${index + 1}`,
+      startSeconds: index * 100,
+      endSeconds: index * 100 + 50,
+    })),
+  });
+  const retrieved = await searchStories(db, "pasillo", undefined);
+  const ranked = retrieved.map(({ id }, index) => ({
+    id,
+    match: index % 2 === 0 ? "weak" : "strong",
+    reason: "Hay un pasillo.",
+  }));
+  const question = { text: "¿Qué pasó en el pasillo?", choices: [] };
+  const result = await findCandidates({
+    db,
+    description: "Un pasillo",
+    embeddingModel: mockEmbeddings(),
+    chatModel: mockChat({ candidates: ranked, question }),
+    abortSignal: new AbortController().signal,
+  });
+
+  assert.deepEqual(
+    result.stories.map(({ title }) => title),
+    [1, 3, 0, 2, 4].map((index) => retrieved[index].title),
+  );
+  assert.deepEqual(result.question, question);
+});
+
+test("repregunta cuando solo hay coincidencias débiles o no hay Candidatas", async (t) => {
+  const { db, close } = await createTestDb();
+  t.after(close);
+  await saveEpisode(db, episode);
+  const retrieved = await searchStories(db, "pasillo encierro", undefined);
+  const question = { text: "¿Era una Historia de terror?", choices: ["Sí", "No"] };
+  const weak = await findCandidates({
+    db,
+    description: "Pasillo y encierro",
+    embeddingModel: mockEmbeddings(),
+    chatModel: mockChat({
+      candidates: retrieved.map(({ id }) => ({
+        id,
+        match: "weak",
+        reason: "Coincidencia parcial.",
+      })),
+      question,
+    }),
+    abortSignal: new AbortController().signal,
+  });
+  assert.deepEqual(
+    weak.stories.map(({ match }) => match),
+    ["weak", "weak"],
+  );
+  assert.deepEqual(weak.question, question);
+
+  const emptyChatModel = mockChat();
+  const empty = await findCandidates({
+    db,
+    description: "Pasillo en el episodio #444",
+    embeddingModel: mockEmbeddings(),
+    chatModel: emptyChatModel,
+    abortSignal: new AbortController().signal,
+  });
+  assert.deepEqual(empty.stories, []);
+  assert.ok(empty.question?.text);
+  assert.equal(emptyChatModel.doGenerateCalls.length, 0);
 });
 
 test("una corrección manual invalida el vector del resumen y el backfill lo repone", async (t) => {

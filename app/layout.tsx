@@ -4,6 +4,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import { AppPreferences } from "@/src/ui/app-preferences.tsx";
 import { ReactGrab } from "@/src/ui/react-grab.tsx";
 import { SiteLayout } from "@/src/ui/site-layout.tsx";
+import "@pierre/words/styles.css";
 import "./globals.css";
 
 const geistSans = Geist({

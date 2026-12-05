@@ -1,10 +1,11 @@
-import { createUIMessageStream, createUIMessageStreamResponse } from "ai";
+import { createUIMessageStreamResponse } from "ai";
 import { checkBotId } from "botid/server";
 import { z } from "zod";
+import { streamConversation } from "@/src/chat/conversation.ts";
 import { EMBEDDING_MODEL, getSearchGateway } from "@/src/chat/gateway.ts";
 import { isGatewayBudgetExceeded } from "@/src/chat/gateway-errors.ts";
 import { CHAT_ERROR_CODES } from "@/src/chat/http-errors.ts";
-import { MAX_CHAT_MESSAGE_LENGTH, type ConversationMessage } from "@/src/chat/messages.ts";
+import { MAX_CHAT_CONTEXT_MESSAGES, MAX_CHAT_MESSAGE_LENGTH } from "@/src/chat/messages.ts";
 import { checkChatRateLimits } from "@/src/chat/rate-limit.ts";
 import { findCandidates } from "@/src/chat/search.ts";
 import { db } from "@/src/db/server.ts";
@@ -12,7 +13,16 @@ import { STORY_TYPES, THEMES } from "@/src/story-metadata.ts";
 
 const requestSchema = z.object({
   conversationId: z.string().regex(/^[A-Za-z0-9_-]{1,128}$/),
-  description: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_LENGTH),
+  messages: z
+    .array(
+      z.object({
+        role: z.enum(["user", "assistant"]),
+        text: z.string().trim().min(1).max(MAX_CHAT_MESSAGE_LENGTH),
+      }),
+    )
+    .min(1)
+    .max(MAX_CHAT_CONTEXT_MESSAGES)
+    .refine((messages) => messages.at(-1)?.role === "user"),
   filters: z
     .object({
       country: z
@@ -49,7 +59,7 @@ export async function POST(request: Request) {
     return new Response("La búsqueda por chatbot no está disponible.", { status: 503 });
   }
 
-  const { conversationId, description, filters } = input.data;
+  const { conversationId, messages, filters } = input.data;
   const limit = await checkChatRateLimits(request.headers, conversationId);
   if (limit.status === "unavailable") {
     return Response.json({ code: CHAT_ERROR_CODES.protectionUnavailable }, { status: 503 });
@@ -68,51 +78,31 @@ export async function POST(request: Request) {
     );
   }
 
-  const hasFilters = filters?.country || filters?.type || filters?.themes?.length;
-  let result;
-  try {
-    result = await findCandidates({
-      db,
-      description,
-      filters,
-      embeddingModel: gateway.embeddingModel(EMBEDDING_MODEL),
-      chatModel: gateway("alibaba/qwen3.7-flash"),
-      abortSignal: request.signal,
-    });
-  } catch (error) {
-    if (request.signal.aborted) return new Response(null, { status: 499 });
-    if (isGatewayBudgetExceeded(error)) {
-      return Response.json({ code: CHAT_ERROR_CODES.budgetExhausted }, { status: 503 });
-    }
-    console.error("Falló la búsqueda del chatbot:", error instanceof Error ? error.name : "");
-    return Response.json({ code: CHAT_ERROR_CODES.temporarilyUnavailable }, { status: 503 });
-  }
-
-  const stream = createUIMessageStream<ConversationMessage>({
-    execute({ writer }) {
-      let text = "Encontré estas Historias que coinciden con tu descripción.";
-      if (result.stories.length === 0) {
-        text = "No encontré Historias que coincidan con tu descripción.";
-      } else if (result.lessLikely) {
-        text = "Encontré algunas Historias parecidas, pero ninguna encaja del todo.";
-      } else if (result.stories.length === 1) {
-        text = "Encontré una Historia que coincide con tu descripción.";
-      }
-      if (hasFilters) text += " Busqué con los filtros activos de la grilla.";
-
-      writer.write({ type: "start" });
-      writer.write({ type: "text-start", id: "reply" });
-      writer.write({ type: "text-delta", id: "reply", delta: text });
-      writer.write({ type: "text-end", id: "reply" });
-      if (result.stories.length > 0) writer.write({ type: "data-candidates", data: result });
-      writer.write({ type: "finish" });
-    },
+  const chatModel = gateway("alibaba/qwen3.7-flash");
+  const stream = streamConversation({
+    messages,
+    model: chatModel,
+    filtered: Boolean(filters?.country || filters?.type || filters?.themes?.length),
+    abortSignal: request.signal,
+    search: (description) =>
+      findCandidates({
+        db,
+        description,
+        history: messages.slice(0, -1),
+        filters,
+        embeddingModel: gateway.embeddingModel(EMBEDDING_MODEL),
+        chatModel,
+        abortSignal: request.signal,
+      }),
     onError(error) {
-      if (!request.signal.aborted) {
-        console.error("Falló la búsqueda del chatbot:", error instanceof Error ? error.name : "");
+      if (isGatewayBudgetExceeded(error)) {
+        return JSON.stringify({ code: CHAT_ERROR_CODES.budgetExhausted });
       }
-      return "No pudimos responder tu mensaje.";
+      if (!request.signal.aborted) {
+        console.error("Falló la respuesta del chatbot:", error instanceof Error ? error.name : "");
+      }
+      return JSON.stringify({ code: CHAT_ERROR_CODES.temporarilyUnavailable });
     },
   });
-  return createUIMessageStreamResponse({ stream });
+  return createUIMessageStreamResponse({ stream, headers: { "Cache-Control": "no-store" } });
 }

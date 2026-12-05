@@ -56,7 +56,7 @@ export function AnimatedStoryGrid({
     <ol
       start={start}
       aria-hidden={items.length === 0 ? true : undefined}
-      className="relative grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+      className="relative grid grid-cols-1 gap-3 @min-[40rem]:grid-cols-2 @min-[64rem]:grid-cols-3 @min-[80rem]:grid-cols-4"
     >
       <LazyMotion features={domMax}>
         <AnimatePresence

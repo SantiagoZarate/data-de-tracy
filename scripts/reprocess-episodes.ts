@@ -1,4 +1,5 @@
 import { anthropic } from "@ai-sdk/anthropic";
+import { EMBEDDING_MODEL, getSearchGateway } from "../src/chat/gateway.ts";
 import { createDb } from "../src/db/index.ts";
 import { saveEpisode } from "../src/db/save-episode.ts";
 import { processKnownEpisode } from "../src/ingestion/process-episode.ts";
@@ -23,6 +24,7 @@ const db = createDb(
   process.env.TURSO_AUTH_TOKEN,
 );
 const deps = { supadataApiKey, model: anthropic("claude-haiku-5-5") };
+const embeddingModel = getSearchGateway()?.embeddingModel(EMBEDDING_MODEL);
 
 try {
   for (const number of new Set(args.map(Number))) {
@@ -37,7 +39,7 @@ try {
         throw new Error("Hay más de un Episodio con ese número. Requiere revisión manual.");
 
       const result = await processKnownEpisode(episode, deps);
-      await saveEpisode(db, result);
+      await saveEpisode(db, result, embeddingModel);
       console.log(`Episodio #${number} guardado con ${result.stories.length} Historias.`);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);

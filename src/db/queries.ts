@@ -11,7 +11,8 @@ import {
 } from "drizzle-orm";
 import { MAX_STORY_QUERY_LENGTH, type StoryFilters, type StorySort } from "../story-metadata.ts";
 import type { Db } from "./index.ts";
-import { episodes, stories, storyThemes } from "./schema.ts";
+import { episodes, stories, storyEmbeddings, storyThemes } from "./schema.ts";
+import { vectorSql } from "./story-embeddings.ts";
 
 const publicStoryFields = {
   columns: {
@@ -123,5 +124,122 @@ export function listStoriesWithSharedThemes(db: Db, story: CatalogStory) {
     where: { id: { ne: story.id }, themes: { theme: { in: themes } } },
     orderBy: { episode: { number: "desc" }, episodeVideoId: "asc", position: "asc" },
     limit: 6,
+  });
+}
+
+const SEARCH_LIMIT = 20;
+const RRF_OFFSET = 60;
+const COMMON_WORDS = new Set(
+  "algo al con como cuando del donde el era esa ese eso estaba fue habia hace hacia la las lo los mas me muy para pero por porque que recuerdo se sin sobre son sus tambien tiene una uno unos".split(
+    " ",
+  ),
+);
+
+function chatSearchMatch(description: string) {
+  const text = description.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  const words = text.match(/[\p{L}\p{N}]{2,}/gu) ?? [];
+  return [...new Set(words)]
+    .filter((word) => !COMMON_WORDS.has(word))
+    .map((word) => `"${word}"*`)
+    .join(" OR ");
+}
+
+export type ChatStoryFilters = Omit<StoryFilters, "query">;
+
+export async function hasStoryEmbeddings(db: Db) {
+  const rows = await db.select({ id: storyEmbeddings.storyId }).from(storyEmbeddings).limit(1);
+  return rows.length > 0;
+}
+
+export async function searchStories(
+  db: Db,
+  description: string,
+  embedding: number[] | undefined,
+  filters: ChatStoryFilters = {},
+) {
+  const episodeNumbers = new Set(
+    Array.from(description.matchAll(/(?:\bepisodio\s+#?\s*|#\s*)(\d{1,6})\b/gi), ([, number]) =>
+      Number(number),
+    ),
+  );
+  const [episodeNumber] = episodeNumbers;
+  const searchWhere = (story: typeof stories) =>
+    and(
+      storyFilterWhere(db, story, filters),
+      episodeNumbers.size === 1
+        ? inArray(
+            story.episodeVideoId,
+            db
+              .select({ videoId: episodes.videoId })
+              .from(episodes)
+              .where(eq(episodes.number, episodeNumber)),
+          )
+        : undefined,
+    ) ?? sql`1`;
+  const where = searchWhere(stories);
+  const match = chatSearchMatch(description);
+  const [lexical, semantic] = await Promise.all([
+    match
+      ? db.all<{ storyId: number; excerpt: string | null }>(sql`
+          select ${stories.id} as storyId,
+            case when length(${stories.transcript}) > 600
+              then substr(snippet(stories_fts, 2, '', '', '…', 40), 1, 600)
+            end as excerpt
+          from stories_fts join ${stories} on stories_fts.rowid = ${stories.id}
+          where stories_fts match ${match} and ${where}
+          order by bm25(stories_fts, 5, 2, 1), ${stories.id}
+          limit ${SEARCH_LIMIT}
+        `)
+      : [],
+    embedding
+      ? db.all<{ storyId: number; excerpt: string | null }>(sql`
+          with distances as (
+            select ${stories.id} as storyId,
+              ${storyEmbeddings.position} as position,
+              vector_distance_cos(${storyEmbeddings.embedding}, ${vectorSql(embedding)}) as distance,
+              case when ${storyEmbeddings.position} > 0 and exists (
+                select 1 from story_embeddings as fragments
+                where fragments.story_id = ${stories.id} and fragments.position > 1
+              )
+                then ${storyEmbeddings.sourceText} end as excerpt
+            from ${storyEmbeddings} join ${stories} on ${stories.id} = ${storyEmbeddings.storyId}
+            where ${where}
+          ), ranked as (
+            select *, row_number() over (partition by storyId order by distance, position) as rank
+            from distances
+          )
+          select storyId, excerpt from ranked where rank = 1
+          order by distance, storyId
+          limit ${SEARCH_LIMIT}
+        `)
+      : [],
+  ]);
+
+  const scores = new Map<number, number>();
+  for (const ranking of [lexical, semantic]) {
+    ranking.forEach(({ storyId }, index) => {
+      scores.set(storyId, (scores.get(storyId) ?? 0) + 1 / (RRF_OFFSET + index + 1));
+    });
+  }
+  const ids = [...scores.entries()]
+    .sort(
+      ([leftId, leftScore], [rightId, rightScore]) => rightScore - leftScore || leftId - rightId,
+    )
+    .slice(0, SEARCH_LIMIT)
+    .map(([id]) => id);
+  if (!ids.length) return [];
+
+  const results = await db.query.stories.findMany({
+    ...publicStoryFields,
+    where: { id: { in: ids }, RAW: searchWhere },
+  });
+  const storiesById = new Map(results.map((story) => [story.id, story]));
+  const excerpts = new Map<number, string>();
+  for (const { storyId, excerpt } of [...lexical, ...semantic]) {
+    if (excerpt) excerpts.set(storyId, excerpt);
+  }
+  return ids.flatMap((id) => {
+    const story = storiesById.get(id);
+    return story ? [{ ...story, excerpt: excerpts.get(id) ?? null }] : [];
   });
 }

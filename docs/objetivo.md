@@ -77,6 +77,7 @@ Los términos están definidos en [`GLOSSARY.md`](../GLOSSARY.md). Las decisione
 - **Transcripciones**: solo Supadata, con `mode=native`. Alcanzan para separar Historias. Algunos Episodios no tienen subtítulos (en la muestra, #74 y #120): esos se marcan y se decide aparte si se transcribe el audio, pero eso no se construye ahora ([investigación](./investigacion/supadata.md)).
 - **Spotify**: fuera de la v1. Solo se enlaza a YouTube.
 - **Modelo de la ingesta**: `claude-haiku-5-5`. Con la muestra de 16 Episodios separó bien las Historias y sacó metadatos razonables, así que no hace falta uno más caro.
+- **Modelo inicial del chatbot**: `alibaba/qwen3.7-flash` vía AI Gateway, con el modo de razonamiento desactivado. Ver [resultados de la prueba con la muestra](./investigacion/modelos-chatbot.md#resultados-de-la-prueba).
 - **Ingesta**: una tarea semanal en Trigger.dev procesa los episodios nuevos. El backfill es un script local que usa la misma función ([ADR 0005](./adr/0005-ingesta-en-trigger-dev.md)).
 - **Auth y admin**: no hay login ni páginas de admin. El único admin es el mantenedor, que re-procesa con scripts y corrige datos desde [Drizzle Studio](./correcciones-manuales.md).
 - **Costos**: el chatbot tiene un tope de USD 20/mes. Se protege con BotID, límite por IP y por Conversación (Upstash) y un presupuesto en el AI Gateway ([ADR 0004](./adr/0004-tope-de-costo-del-chatbot.md)).
@@ -84,4 +85,11 @@ Los términos están definidos en [`GLOSSARY.md`](../GLOSSARY.md). Las decisione
 ## Preguntas abiertas
 
 - Nombre y dominio del sitio.
-- Modelo concreto para el chat.
+
+## Probar el chatbot en local
+
+Con la muestra cargada, configurá `AI_GATEWAY_API_KEY` en `.env.local` (también se acepta `GATEWAY_API_KEY`). Corré `pnpm db:migrate` y `pnpm backfill-embeddings`. Si las Historias no tienen transcripción, podés completarlas antes con `pnpm backfill-transcripts`, que usa `SUPADATA_API_KEY`. El modelo de embeddings requiere créditos en AI Gateway; mientras no haya vectores, el chat busca por palabras.
+
+En `pnpm dev`, abrí **Chatbot**, elegí **Usar un ejemplo** y enviá. La muestra incluye la Historia del sonámbulo del Episodio #127. Si hay filtros de país, Temática o tipo activos en la grilla, el chatbot los aplica también.
+
+Con la clave configurada, `pnpm save-results` y `pnpm reprocess-episodes` actualizan los embeddings al guardar. `pnpm backfill-embeddings` completa los vectores que falten, por ejemplo después de corregir un resumen; `--force` vuelve a generarlos todos.

@@ -11,7 +11,7 @@ import { StoryMentions } from "@/src/ui/story-mentions.tsx";
 import { storyPageHref } from "@/src/ui/story-page-url.ts";
 import { StoryRatingPreview } from "@/src/ui/story-rating-preview.tsx";
 import { StoryVideo } from "@/src/ui/story-video.tsx";
-import { ThemeSwitcher } from "@/src/ui/theme-switcher.tsx";
+import { storyYoutubeUrl } from "@/src/ui/story-youtube-url.ts";
 
 async function getStoryDetail(id: number) {
   "use cache";
@@ -42,7 +42,6 @@ export default function StoryPage({ params }: PageProps<"/historias/[id]">) {
           </svg>
           Volver a Historias
         </Button>
-        <ThemeSwitcher />
       </header>
 
       <Suspense fallback={<p className="metadata">Cargando Historia…</p>}>
@@ -61,9 +60,7 @@ async function StoryDetail({ params }: Pick<PageProps<"/historias/[id]">, "param
   if (!detail) notFound();
   const { story, relatedStories } = detail;
 
-  const youtubeUrl = new URL("https://www.youtube.com/watch");
-  youtubeUrl.searchParams.set("v", story.episode.videoId);
-  youtubeUrl.searchParams.set("t", `${story.startSeconds}s`);
+  const youtubeUrl = storyYoutubeUrl(story.episode.videoId, story.startSeconds);
   const youtubeLabelId = `youtube-link-label-${story.id}`;
 
   return (
@@ -124,7 +121,7 @@ async function StoryDetail({ params }: Pick<PageProps<"/historias/[id]">, "param
             </section>
           )}
 
-          <Button render={<a href={youtubeUrl.toString()} aria-labelledby={youtubeLabelId} />}>
+          <Button render={<a href={youtubeUrl} aria-labelledby={youtubeLabelId} />}>
             <span id={youtubeLabelId}>Ver en YouTube desde el inicio de la Historia</span>
           </Button>
         </div>
@@ -133,7 +130,7 @@ async function StoryDetail({ params }: Pick<PageProps<"/historias/[id]">, "param
         <StoryMentions title={story.title} summary={story.summary} />
       </article>
 
-      <aside aria-label="Historias similares" className="space-y-4 p-4 sm:p-5">
+      <aside aria-label="Historias similares" className="@container/related space-y-4 p-4 sm:p-5">
         <div>
           <h2 className="section-title">Historias similares</h2>
           <p className="metadata mt-1">Por Temáticas compartidas.</p>
@@ -147,7 +144,7 @@ async function StoryDetail({ params }: Pick<PageProps<"/historias/[id]">, "param
               <li key={related.id}>
                 <TransitionLink
                   href={`/historias/${related.id}`}
-                  className="card-link grid grid-cols-[6rem_minmax(0,1fr)] items-start gap-3 p-2"
+                  className="card-link grid items-start gap-3 p-2 @min-[12rem]/related:grid-cols-[6rem_minmax(0,1fr)]"
                 >
                   <Image
                     src={`https://i.ytimg.com/vi/${encodeURIComponent(related.episode.videoId)}/mqdefault.jpg`}

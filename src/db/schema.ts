@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  customType,
   index,
   integer,
   primaryKey,
@@ -92,4 +93,22 @@ export const storyThemes = sqliteTable(
     index("story_themes_theme_idx").on(t.theme),
     check("story_themes_theme_chk", sql`${t.theme} in (${sqlList(THEMES)})`),
   ],
+);
+
+const embedding = customType<{ data: Uint8Array }>({
+  dataType: () => "F32_BLOB(1536)",
+});
+
+export const storyEmbeddings = sqliteTable(
+  "story_embeddings",
+  {
+    storyId: integer("story_id")
+      .notNull()
+      .references(() => stories.id, { onDelete: "cascade" }),
+    // La posición 0 es el resumen. Las siguientes son fragmentos de la transcripción.
+    position: integer("position").notNull(),
+    sourceText: text("source_text").notNull(),
+    embedding: embedding("embedding").notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.storyId, t.position] })],
 );

@@ -2,6 +2,7 @@
 // Guarda en la base los resultados de `pnpm process-episode` (por ejemplo, .datos/muestra/*.json).
 // Sin TURSO_DATABASE_URL usa la base local .datos/local.db (crearla antes con `pnpm db:migrate`).
 import { readFile } from "node:fs/promises";
+import { EMBEDDING_MODEL, getSearchGateway } from "../src/chat/gateway.ts";
 import { createDb } from "../src/db/index.ts";
 import { saveEpisode } from "../src/db/save-episode.ts";
 import type { ProcessingResult } from "../src/ingestion/process-episode.ts";
@@ -16,6 +17,7 @@ const db = createDb(
   process.env.TURSO_DATABASE_URL ?? "file:.datos/local.db",
   process.env.TURSO_AUTH_TOKEN,
 );
+const embeddingModel = getSearchGateway()?.embeddingModel(EMBEDDING_MODEL);
 
 let failed = 0;
 for (const file of files) {
@@ -32,10 +34,16 @@ for (const file of files) {
     console.log(`${file}: ${result.status}, no se guarda (${result.reason})`);
     continue;
   }
-  await saveEpisode(db, result);
-  console.log(
-    `${file}: Episodio #${result.number} guardado con ${result.stories.length} Historias`,
-  );
+  try {
+    await saveEpisode(db, result, embeddingModel);
+    console.log(
+      `${file}: Episodio #${result.number} guardado con ${result.stories.length} Historias`,
+    );
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error(`${file}: Episodio #${result.number}: ${message}`);
+    failed++;
+  }
 }
 
 db.$client.close();

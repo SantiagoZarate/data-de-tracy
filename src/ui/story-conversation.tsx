@@ -2,10 +2,15 @@
 
 import { useChat } from "@ai-sdk/react";
 import { Button } from "@ui-sdk/react/button";
+import { DefaultChatTransport } from "ai";
 import { ArrowDownIcon, ArrowUpIcon, MessageCircleIcon } from "lucide-react";
 import { useRef, useState, type SubmitEvent } from "react";
-import { demoTransport, EXAMPLE_MESSAGE } from "@/src/chat/demo.ts";
-import type { ConversationMessage } from "@/src/chat/messages.ts";
+import {
+  EXAMPLE_MESSAGE,
+  MAX_CHAT_MESSAGE_LENGTH,
+  type ConversationMessage,
+} from "@/src/chat/messages.ts";
+import type { StoryFilters } from "@/src/story-metadata.ts";
 import { countryNames } from "./country-flag.tsx";
 import { Bubble, BubbleContent } from "./shadcn/bubble.tsx";
 import {
@@ -23,13 +28,24 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "./shadcn/message-scroller.tsx";
+import { parseStoryFilters } from "./story-page-url.ts";
 import { storyYoutubeUrl } from "./story-youtube-url.ts";
 
+const transport = new DefaultChatTransport<ConversationMessage>({
+  api: "/api/conversacion",
+  prepareSendMessagesRequest({ messages, body }) {
+    const message = messages.findLast(({ role }) => role === "user");
+    const description = message?.parts
+      .flatMap((part) => (part.type === "text" ? [part.text] : []))
+      .join("\n");
+    return { body: { ...body, description } };
+  },
+});
+
 export function StoryConversation() {
-  const { messages, sendMessage, regenerate, status, error } = useChat<ConversationMessage>({
-    transport: demoTransport,
-  });
+  const { messages, sendMessage, regenerate, status, error } = useChat({ transport });
   const [draft, setDraft] = useState("");
+  const filtersRef = useRef<StoryFilters | undefined>(undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const busy = status === "submitted" || status === "streaming";
@@ -39,7 +55,16 @@ export function StoryConversation() {
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSend) return;
-    void sendMessage({ text: draft.trim() });
+    const url = new URL(window.location.href);
+    filtersRef.current =
+      url.pathname === "/"
+        ? parseStoryFilters({
+            pais: url.searchParams.get("pais") ?? undefined,
+            tematica: url.searchParams.getAll("tematica"),
+            tipo: url.searchParams.get("tipo") ?? undefined,
+          })
+        : undefined;
+    void sendMessage({ text: draft.trim() }, { body: { filters: filtersRef.current } });
     setDraft("");
     inputRef.current?.focus();
   }
@@ -111,7 +136,7 @@ export function StoryConversation() {
             </p>
             <Button
               onClick={() => {
-                void regenerate();
+                void regenerate({ body: { filters: filtersRef.current } });
                 inputRef.current?.focus();
               }}
             >
@@ -127,8 +152,9 @@ export function StoryConversation() {
             ref={inputRef}
             aria-label="Mensaje"
             value={draft}
+            maxLength={MAX_CHAT_MESSAGE_LENGTH}
             onChange={(event) => setDraft(event.target.value)}
-            placeholder={hasMessages ? "Agregá otro detalle…" : "Escribí lo que recordás…"}
+            placeholder={hasMessages ? "Describí una Historia…" : "Escribí lo que recordás…"}
             className="max-h-28 min-h-12 px-3 text-base motion-reduce:transition-none"
             onKeyDown={(event) => {
               if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing) return;

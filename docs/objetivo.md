@@ -85,3 +85,11 @@ Los términos están definidos en [`GLOSSARY.md`](../GLOSSARY.md). Las decisione
 ## Preguntas abiertas
 
 - Nombre y dominio del sitio.
+
+## Probar el chatbot en local
+
+Con la muestra cargada, configurá `AI_GATEWAY_API_KEY` en `.env.local` (también se acepta `GATEWAY_API_KEY`). Corré `pnpm db:migrate` y `pnpm backfill-embeddings`. Si las Historias no tienen transcripción, podés completarlas antes con `pnpm backfill-transcripts`, que usa `SUPADATA_API_KEY`. El modelo de embeddings requiere créditos en AI Gateway; mientras no haya vectores, el chat busca por palabras.
+
+En `pnpm dev`, abrí **Chatbot**, elegí **Usar un ejemplo** y enviá. La muestra incluye la Historia del sonámbulo del Episodio #127. Si hay filtros de país, Temática o tipo activos en la grilla, el chatbot los aplica también.
+
+Con la clave configurada, `pnpm save-results` y `pnpm reprocess-episodes` actualizan los embeddings al guardar. `pnpm backfill-embeddings` completa los vectores que falten, por ejemplo después de corregir un resumen; `--force` vuelve a generarlos todos.

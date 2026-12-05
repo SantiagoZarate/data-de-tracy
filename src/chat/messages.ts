@@ -1,6 +1,10 @@
 import type { UIMessage } from "ai";
 import type { STORY_TYPES, THEMES } from "../story-metadata.ts";
 
+export const MAX_CHAT_MESSAGE_LENGTH = 1000;
+export const EXAMPLE_MESSAGE =
+  "De vacaciones desapareció un amigo y apareció dormido donde no correspondía.";
+
 export interface Candidate {
   title: string;
   episodeNumber: number;

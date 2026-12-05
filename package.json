@@ -14,6 +14,7 @@
     "process-episode": "node --env-file=.env.local scripts/process-episode.ts",
     "reprocess-episodes": "node --env-file-if-exists=.env.local scripts/reprocess-episodes.ts",
     "backfill-transcripts": "node --env-file-if-exists=.env.local scripts/backfill-transcripts.ts",
+    "backfill-embeddings": "node --env-file-if-exists=.env.local scripts/backfill-embeddings.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:dev": "turso dev --db-file .datos/local.db",

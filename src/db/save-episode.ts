@@ -1,8 +1,10 @@
+import type { EmbeddingModel } from "ai";
 import { and, eq, gt, sql } from "drizzle-orm";
 import type { ProcessingResult } from "../ingestion/process-episode.ts";
 import type { Story } from "../ingestion/stories.ts";
 import type { Db } from "./index.ts";
 import { episodes, stories, storyThemes } from "./schema.ts";
+import { indexStoryEmbeddings } from "./story-embeddings.ts";
 
 export type ProcessedEpisode = Extract<ProcessingResult, { status: "processed" }>;
 
@@ -14,8 +16,12 @@ export type ProcessedEpisode = Extract<ProcessingResult, { status: "processed" }
  * Las Correcciones manuales se conservan; si una Historia corregida se movió
  * o no se puede reconocer, no se guarda ningún cambio en el Episodio.
  */
-export async function saveEpisode(db: Db, episode: ProcessedEpisode): Promise<void> {
-  await db.transaction(async (tx) => {
+export async function saveEpisode(
+  db: Db,
+  episode: ProcessedEpisode,
+  embeddingModel?: EmbeddingModel,
+): Promise<void> {
+  const storyIds = await db.transaction(async (tx) => {
     const episodeData = {
       number: episode.number,
       title: episode.title,
@@ -57,6 +63,7 @@ export async function saveEpisode(db: Db, episode: ProcessedEpisode): Promise<vo
       }
     }
 
+    const storyIds: number[] = [];
     for (const [i, story] of episode.stories.entries()) {
       const position = i + 1;
       const saved = savedByPosition.get(position);
@@ -102,6 +109,7 @@ export async function saveEpisode(db: Db, episode: ProcessedEpisode): Promise<vo
           },
         })
         .returning({ id: stories.id });
+      storyIds.push(id);
 
       if (saved?.themesCorrected) continue;
       await tx.delete(storyThemes).where(eq(storyThemes.storyId, id));
@@ -120,7 +128,13 @@ export async function saveEpisode(db: Db, episode: ProcessedEpisode): Promise<vo
           gt(stories.position, episode.stories.length),
         ),
       );
+    return storyIds;
   });
+
+  // Se indexa después del guardado para no mantener abierta la transacción durante la inferencia.
+  if (embeddingModel) {
+    for (const id of storyIds) await indexStoryEmbeddings(db, id, embeddingModel);
+  }
 }
 
 type StoryRange = Pick<Story, "type" | "startSeconds" | "endSeconds">;

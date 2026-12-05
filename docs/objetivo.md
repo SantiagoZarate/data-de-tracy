@@ -80,7 +80,7 @@ Los términos están definidos en [`GLOSSARY.md`](../GLOSSARY.md). Las decisione
 - **Modelo inicial del chatbot**: `alibaba/qwen3.7-flash` vía AI Gateway, con el modo de razonamiento desactivado. Ver [resultados de la prueba con la muestra](./investigacion/modelos-chatbot.md#resultados-de-la-prueba).
 - **Ingesta**: una tarea semanal en Trigger.dev procesa los episodios nuevos. El backfill es un script local que usa la misma función ([ADR 0005](./adr/0005-ingesta-en-trigger-dev.md)).
 - **Auth y admin**: no hay login ni páginas de admin. El único admin es el mantenedor, que re-procesa con scripts y corrige datos desde [Drizzle Studio](./correcciones-manuales.md).
-- **Costos**: el chatbot tiene un tope de USD 20/mes. Se protege con BotID, límite por IP y por Conversación (Upstash) y un presupuesto en el AI Gateway ([ADR 0004](./adr/0004-tope-de-costo-del-chatbot.md)).
+- **Costos**: el chatbot tiene un presupuesto de USD 20/mes en AI Gateway. BotID bloquea bots; Upstash limita a 20 mensajes por IP por hora y 20 por Conversación por día. Si Upstash no está configurado en producción, el chatbot queda desactivado. Los identificadores se guardan con hash y los límites no requieren login ([ADR 0004](./adr/0004-tope-de-costo-del-chatbot.md)).
 
 ## Preguntas abiertas
 
@@ -88,8 +88,10 @@ Los términos están definidos en [`GLOSSARY.md`](../GLOSSARY.md). Las decisione
 
 ## Probar el chatbot en local
 
-Con la muestra cargada, configurá `AI_GATEWAY_API_KEY` en `.env.local` (también se acepta `GATEWAY_API_KEY`). Corré `pnpm db:migrate` y `pnpm backfill-embeddings`. Si las Historias no tienen transcripción, podés completarlas antes con `pnpm backfill-transcripts`, que usa `SUPADATA_API_KEY`. El modelo de embeddings requiere créditos en AI Gateway; mientras no haya vectores, el chat busca por palabras.
+Con la muestra cargada, configurá `AI_GATEWAY_API_KEY` en `.env.local` (también se acepta `GATEWAY_API_KEY`). Corré `pnpm db:migrate` y `pnpm backfill-embeddings`. Si las Historias no tienen transcripción, podés completarlas antes con `pnpm backfill-transcripts`, que usa `SUPADATA_API_KEY`. El modelo de embeddings requiere créditos en AI Gateway; mientras no haya vectores, el chat busca por palabras. En desarrollo, BotID no bloquea y el límite de Upstash se omite si faltan sus variables.
 
 En `pnpm dev`, abrí **Chatbot**, elegí **Usar un ejemplo** y enviá. La muestra incluye la Historia del sonámbulo del Episodio #127. Si hay filtros de país, Temática o tipo activos en la grilla, el chatbot los aplica también.
 
 Con la clave configurada, `pnpm save-results` y `pnpm reprocess-episodes` actualizan los embeddings al guardar. `pnpm backfill-embeddings` completa los vectores que falten, por ejemplo después de corregir un resumen; `--force` vuelve a generarlos todos.
+
+Para habilitar el chatbot en producción, configurá `UPSTASH_REDIS_REST_URL` y `UPSTASH_REDIS_REST_TOKEN` en Vercel y activá BotID para el proyecto. En AI Gateway, fijá un presupuesto mensual de USD 20 para la clave que usa el chatbot. El presupuesto de Gateway puede excederse ligeramente por solicitudes que ya estaban en curso; cuando rechaza solicitudes nuevas, el chatbot muestra cómo volver a la grilla.

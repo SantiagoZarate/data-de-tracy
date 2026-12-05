@@ -3,8 +3,10 @@
 import { useChat } from "@ai-sdk/react";
 import { Button } from "@ui-sdk/react/button";
 import { DefaultChatTransport } from "ai";
+import { TransitionLink } from "glimm/next";
 import { ArrowDownIcon, ArrowUpIcon, MessageCircleIcon } from "lucide-react";
 import { useRef, useState, type SubmitEvent } from "react";
+import { getChatFeedback } from "@/src/chat/http-errors.ts";
 import {
   EXAMPLE_MESSAGE,
   MAX_CHAT_MESSAGE_LENGTH,
@@ -33,29 +35,49 @@ import { storyYoutubeUrl } from "./story-youtube-url.ts";
 
 const transport = new DefaultChatTransport<ConversationMessage>({
   api: "/api/conversacion",
-  prepareSendMessagesRequest({ messages, body }) {
+  prepareSendMessagesRequest({ id, messages, body }) {
     const message = messages.findLast(({ role }) => role === "user");
     const description = message?.parts
       .flatMap((part) => (part.type === "text" ? [part.text] : []))
       .join("\n");
-    return { body: { ...body, description } };
+    return { body: { ...body, conversationId: id, description } };
   },
 });
 
-export function StoryConversation() {
+export function StoryConversation({ onClose }: { onClose: () => void }) {
+  const [conversationKey, setConversationKey] = useState(0);
+  return (
+    <Conversation
+      key={conversationKey}
+      onClose={onClose}
+      onNewConversation={() => setConversationKey((key) => key + 1)}
+    />
+  );
+}
+
+function Conversation({
+  onClose,
+  onNewConversation,
+}: {
+  onClose: () => void;
+  onNewConversation: () => void;
+}) {
   const { messages, sendMessage, regenerate, status, error } = useChat({ transport });
   const [draft, setDraft] = useState("");
+  const [gridHref, setGridHref] = useState("/");
   const filtersRef = useRef<StoryFilters | undefined>(undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
   const busy = status === "submitted" || status === "streaming";
   const canSend = !busy && draft.trim().length > 0;
   const hasMessages = messages.length > 0;
+  const chatFeedback = getChatFeedback(error);
 
   function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!canSend) return;
     const url = new URL(window.location.href);
+    setGridHref(url.pathname === "/" ? `${url.pathname}${url.search}` : "/");
     filtersRef.current =
       url.pathname === "/"
         ? parseStoryFilters({
@@ -129,19 +151,32 @@ export function StoryConversation() {
         onSubmit={submit}
         className="shrink-0 border-t px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] sm:px-6"
       >
-        {error && (
+        {chatFeedback && (
           <div className="mb-2 flex flex-wrap items-center gap-2">
             <p role="alert" className="text-sm text-destructive">
-              No pudimos responder tu mensaje.
+              {chatFeedback.message}
             </p>
-            <Button
-              onClick={() => {
-                void regenerate({ body: { filters: filtersRef.current } });
-                inputRef.current?.focus();
-              }}
-            >
-              Reintentar
-            </Button>
+            {chatFeedback.retryable && (
+              <Button
+                type="button"
+                onClick={() => {
+                  void regenerate({ body: { filters: filtersRef.current } });
+                  inputRef.current?.focus();
+                }}
+              >
+                Reintentar
+              </Button>
+            )}
+            {chatFeedback.action === "new-conversation" && (
+              <Button type="button" onClick={onNewConversation}>
+                Iniciar otra Conversación
+              </Button>
+            )}
+            {chatFeedback.action === "grid" && (
+              <TransitionLink href={gridHref} className="text-link" onClick={onClose}>
+                Volver a Historias
+              </TransitionLink>
+            )}
           </div>
         )}
         <InputGroup

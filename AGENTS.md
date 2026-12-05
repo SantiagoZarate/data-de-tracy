@@ -26,6 +26,11 @@ Use oxlint (`pnpm lint`, `pnpm lint:fix`) and oxfmt (`pnpm format`, `pnpm format
 - **Spanish:** site URLs (including route directories such as `app/historias/[id]`), UI copy, CLI messages, LLM prompts, comments, other project documentation, commits, and pull requests.
 - Keep stored values shown in the UI in Spanish, using the [glossary](GLOSSARY.md) for story types (`principal`, `bonus`) and themes.
 
+## GitHub
+
+- This repository belongs to `SantiagoZarate`. Use that account for issues, pull requests, and pushes; never use `santiagoims`.
+- If `gh` is active as another account, prefix commands with `GH_TOKEN=$(gh auth token --user SantiagoZarate)`.
+
 ## Local database
 
 `pnpm db:migrate` creates or updates `.datos/local.db`, and `pnpm save-results .datos/muestra/*.json` loads the sample data. Without `TURSO_DATABASE_URL`, the app and scripts read the file directly. To test over HTTP as in production, run `pnpm db:dev` to start a Turso server on the same file, then set `TURSO_DATABASE_URL=http://127.0.0.1:8080` in `.env.local`.

@@ -8,6 +8,8 @@ import {
 
 type SearchParams = Record<string, string | string[] | undefined>;
 
+export const STORIES_PATH = "/anecdotas";
+
 function normalizeStoryQuery(query: string) {
   return query.trim().slice(0, MAX_STORY_QUERY_LENGTH).trimEnd();
 }
@@ -30,6 +32,10 @@ export function parseStorySort({ orden }: SearchParams): StorySort {
   return orden === "antiguas" ? "antiguas" : "recientes";
 }
 
+export function storyDetailHref(id: number) {
+  return `${STORIES_PATH}/${id}`;
+}
+
 export function storyPageHref(
   page: number,
   { query, country, themes, type }: StoryFilters = {},
@@ -46,5 +52,5 @@ export function storyPageHref(
   if (sort !== "recientes") params.set("orden", sort);
   if (page > 1) params.set("pagina", String(page));
   const search = params.toString();
-  return search ? `/?${search}` : "/";
+  return search ? `${STORIES_PATH}?${search}` : STORIES_PATH;
 }

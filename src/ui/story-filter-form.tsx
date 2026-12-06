@@ -19,7 +19,7 @@ import { MAX_STORY_QUERY_LENGTH, type StoryFilters, type StorySort } from "../st
 import { countryNames } from "./country-flag.tsx";
 import { SearchIcon } from "./search-icon.tsx";
 import { StoryFilterPicker, storyTypeOptions } from "./story-filter-picker.tsx";
-import { storyPageHref } from "./story-page-url.ts";
+import { STORIES_PATH, storyPageHref } from "./story-page-url.ts";
 
 const SEARCH_DEBOUNCE_MS = 300;
 const collator = new Intl.Collator("es");
@@ -173,7 +173,7 @@ export function StoryFilterForm({
 
   return (
     <Form
-      action="/"
+      action={STORIES_PATH}
       aria-label="Búsqueda y filtros de Historias"
       className="mb-6 grid grid-cols-[minmax(0,1fr)_auto_auto] items-start gap-2 max-[380px]:grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[clamp(9rem,22vw,16rem)_auto_minmax(0,1fr)_auto] sm:gap-3"
       onSubmit={(event) => {

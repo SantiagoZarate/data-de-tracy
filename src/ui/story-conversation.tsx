@@ -36,7 +36,7 @@ import {
   MessageScrollerProvider,
   MessageScrollerViewport,
 } from "./shadcn/message-scroller.tsx";
-import { parseStoryFilters } from "./story-page-url.ts";
+import { STORIES_PATH, parseStoryFilters } from "./story-page-url.ts";
 import { storyYoutubeUrl } from "./story-youtube-url.ts";
 
 const transport = new DefaultChatTransport<ConversationMessage>({
@@ -66,7 +66,7 @@ function Conversation({
 }) {
   const { messages, sendMessage, regenerate, status, error } = useChat({ transport });
   const [draft, setDraft] = useState("");
-  const [gridHref, setGridHref] = useState("/");
+  const [gridHref, setGridHref] = useState(STORIES_PATH);
   const filtersRef = useRef<StoryFilters | undefined>(undefined);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -80,9 +80,9 @@ function Conversation({
   function sendClue(text: string) {
     if (busy) return;
     const url = new URL(window.location.href);
-    setGridHref(url.pathname === "/" ? `${url.pathname}${url.search}` : "/");
+    setGridHref(url.pathname === STORIES_PATH ? `${url.pathname}${url.search}` : STORIES_PATH);
     filtersRef.current =
-      url.pathname === "/"
+      url.pathname === STORIES_PATH
         ? parseStoryFilters({
             pais: url.searchParams.get("pais") ?? undefined,
             tematica: url.searchParams.getAll("tematica"),

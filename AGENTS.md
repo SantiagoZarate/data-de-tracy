@@ -34,3 +34,13 @@ Use oxlint (`pnpm lint`, `pnpm lint:fix`) and oxfmt (`pnpm format`, `pnpm format
 ## Local database
 
 `pnpm db:migrate` creates or updates `.datos/local.db`, and `pnpm save-results .datos/muestra/*.json` loads the sample data. Without `TURSO_DATABASE_URL`, the app and scripts read the file directly. To test over HTTP as in production, run `pnpm db:dev` to start a Turso server on the same file, then set `TURSO_DATABASE_URL=http://127.0.0.1:8080` in `.env.local`.
+
+## Dev server
+
+Runs on port 3011 (`pnpm dev -p 3011`); a second instance fails because Next detects the running one.
+
+After a branch switch, a dependency change, or a CSS edit, Turbopack's persistent cache can serve stale output — old styles in the page, or even a `ReferenceError` naming a module that no longer exists in any source file. When the served page disagrees with the sources, kill the server, `rm -rf .next`, and restart.
+
+## Subagents
+
+Dispatch background subagents to `opencode-go/deepseek-v4.1-flash#max` (cheaper), keeping exploration, planning, and integration on the main model. While other files are being edited concurrently, give subagents file-scoped check commands (`pnpm exec oxlint <files>`) instead of repo-wide ones.

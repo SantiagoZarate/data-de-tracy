@@ -111,6 +111,18 @@
     --chat-transition-duration: 260ms;
   }
 
+  /*
+   * El aviso se cierra desde su preferencia (localStorage) y el script de
+   * Preferences aplica el atributo antes de hidratar, así que no parpadea.
+   */
+  [data-site-notice="dismissed"] .site-layout {
+    --site-notice-height: 0rem;
+  }
+
+  [data-site-notice="dismissed"] .site-notice {
+    display: none;
+  }
+
   .site-chat-slot {
     display: grid;
     grid-template-rows: 0fr;
@@ -342,5 +354,61 @@
 
   [data-slot="pagination-link"][data-current] {
     @apply border-primary bg-primary text-primary-foreground;
+  }
+
+  /*
+   * Mapa de Historias por país: pins de países sobre el mapamundi de cobe.
+   * El punto lo dibuja el canvas; el pin es el área clickeable, anclada al
+   * marker con CSS Anchor Positioning (`--cobe-{id}`, inline por pin).
+   * Sin soporte de anchors, los pins no se muestran ni reciben foco.
+   */
+  .map-pin {
+    display: none;
+  }
+
+  @supports (anchor-name: --cobe-a) {
+    .map-pin {
+      display: block;
+      position: absolute;
+      top: anchor(center);
+      left: anchor(center);
+      translate: -50% -50%;
+      width: 1.5rem;
+      height: 1.5rem;
+      border-radius: 9999px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    @media (hover: hover) {
+      .map-pin:hover {
+        background: color-mix(in oklab, var(--primary) 18%, transparent);
+      }
+    }
+
+    .map-pin:focus-visible {
+      @apply outline-2 outline-offset-2 outline-ring;
+    }
+
+    .map-pin-label {
+      position: absolute;
+      bottom: calc(100% + 0.25rem);
+      left: 50%;
+      translate: -50%;
+      @apply rounded-full border bg-card px-2.5 py-1 text-xs font-medium whitespace-nowrap shadow-sm;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .map-pin-label {
+        transition: opacity 140ms cubic-bezier(0.23, 1, 0.32, 1);
+      }
+    }
+
+    .map-pin:hover .map-pin-label,
+    .map-pin:focus-visible .map-pin-label {
+      opacity: 1;
+    }
   }
 }

@@ -112,3 +112,20 @@ export const storyEmbeddings = sqliteTable(
   },
   (t) => [primaryKey({ columns: [t.storyId, t.position] })],
 );
+
+/**
+ * Tipos de fila inferidos del schema, sin un paso de codegen: `Row` es lo que
+ * devuelve una consulta y `New...` lo que acepta un insert (los campos con
+ * default son opcionales).
+ */
+export type EpisodeRow = typeof episodes.$inferSelect;
+export type NewEpisode = typeof episodes.$inferInsert;
+
+export type StoryRow = typeof stories.$inferSelect;
+export type NewStory = typeof stories.$inferInsert;
+
+export type StoryThemeRow = typeof storyThemes.$inferSelect;
+export type NewStoryTheme = typeof storyThemes.$inferInsert;
+
+export type StoryEmbeddingRow = typeof storyEmbeddings.$inferSelect;
+export type NewStoryEmbedding = typeof storyEmbeddings.$inferInsert;

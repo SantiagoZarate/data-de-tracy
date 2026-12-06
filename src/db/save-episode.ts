@@ -3,7 +3,7 @@ import { and, eq, gt, sql } from "drizzle-orm";
 import type { ProcessingResult } from "../ingestion/process-episode.ts";
 import type { Story } from "../ingestion/stories.ts";
 import type { Db } from "./index.ts";
-import { episodes, stories, storyThemes } from "./schema.ts";
+import { episodes, stories, storyThemes, type StoryRow } from "./schema.ts";
 import { indexStoryEmbeddings } from "./story-embeddings.ts";
 
 export type ProcessedEpisode = Extract<ProcessingResult, { status: "processed" }>;
@@ -33,7 +33,7 @@ export async function saveEpisode(
       .values({ videoId: episode.videoId, ...episodeData })
       .onConflictDoUpdate({ target: episodes.videoId, set: episodeData });
 
-    const savedStories = await tx.query.stories.findMany({
+    const savedStories: StoryRow[] = await tx.query.stories.findMany({
       where: { episodeVideoId: episode.videoId },
     });
     const savedByPosition = new Map(savedStories.map((story) => [story.position, story]));

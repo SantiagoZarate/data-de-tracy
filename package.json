@@ -19,6 +19,7 @@
     "db:migrate": "drizzle-kit migrate",
     "db:dev": "turso dev --db-file .datos/local.db",
     "save-results": "node --env-file-if-exists=.env.local scripts/save-results.ts",
+    "worktree": "node scripts/worktree.ts",
     "test": "node --test \"src/**/*.test.ts\"",
     "typecheck": "next typegen && tsc --noEmit",
     "prepare": "husky"

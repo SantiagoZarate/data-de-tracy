@@ -41,6 +41,14 @@ Runs on port 3011 (`pnpm dev -p 3011`); a second instance fails because Next det
 
 After a branch switch, a dependency change, or a CSS edit, Turbopack's persistent cache can serve stale output — old styles in the page, or even a `ReferenceError` naming a module that no longer exists in any source file. When the served page disagrees with the sources, kill the server, `rm -rf .next`, and restart.
 
+## Worktrees
+
+`pnpm worktree <branch>` creates a worktree under `~/worktrees/<repo>/<branch>` with its own `.env.local`, installed dependencies, applied migrations, and SQLite database in `.datos/local.db`. By default it snapshots the main worktree's local database so the sample data is available; pass `--empty` for a migrated empty database.
+
+The port is deterministic per branch (`3100 + sha256(branch) % 800`, probing upward if taken) and stored in `.datos/dev-port`. The script opens a Rex tab with OpenCode on the left and a shell on the right; that shell has `PORT` set, so `pnpm dev` runs on the worktree's port. The main worktree stays on 3011. Use `--no-rex` to only prepare the files.
+
+`PORT` cannot be set in `.env` because Next starts its HTTP server before loading env files; pass it with `-p` or in the process environment.
+
 ## Subagents
 
 Dispatch background subagents to `opencode-go/deepseek-v4.1-flash#max` (cheaper), keeping exploration, planning, and integration on the main model. While other files are being edited concurrently, give subagents file-scoped check commands (`pnpm exec oxlint <files>`) instead of repo-wide ones.

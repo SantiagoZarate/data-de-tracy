@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import type { Db } from "./index.ts";
-import { getCatalogCounts, getStoryById, listStoriesPage, listStoryCountries } from "./queries.ts";
+import {
+  getCatalogCounts,
+  getStoryById,
+  listStoriesPage,
+  listStoryCountsByCountry,
+  listStoryCountries,
+} from "./queries.ts";
 import { saveEpisode } from "./save-episode.ts";
 import { createTestDb } from "./test-db.ts";
 
@@ -217,4 +223,43 @@ test("busca prefijos sin tildes en títulos, resúmenes y transcripciones de cad
   assert.deepEqual(await titles("camion OR casamiento"), []);
   assert.deepEqual(await titles('!"*'), []);
   assert.deepEqual(await titles("cumpleaños"), []);
+});
+
+test("cuenta las Historias por país de más a menos, desempata por código y descarta los códigos inválidos", async () => {
+  await saveEpisode(db, {
+    status: "processed",
+    videoId: "nuevo000000",
+    number: 307,
+    title: "NUEVO",
+    needsTitleReview: false,
+    stories: [
+      { ...story, storyCountry: "AR", type: "principal", title: "AR UNO", themes: ["Humor"] },
+      { ...story, storyCountry: "AR", type: "bonus", title: "AR DOS", themes: ["Humor"] },
+      { ...story, storyCountry: "BR", type: "bonus", title: "BR UNO", themes: ["Humor"] },
+      { ...story, storyCountry: null, type: "bonus", title: "SIN PAÍS", themes: ["Humor"] },
+    ],
+  });
+  await saveEpisode(db, {
+    status: "processed",
+    videoId: "viejo000000",
+    number: 59,
+    title: "VIEJO",
+    needsTitleReview: false,
+    stories: [
+      { ...story, storyCountry: "BR", type: "principal", title: "BR DOS", themes: ["Humor"] },
+      { ...story, storyCountry: "MX", type: "bonus", title: "MX UNO", themes: ["Humor"] },
+      { ...story, storyCountry: "ar", type: "bonus", title: "MINÚSCULAS", themes: ["Humor"] },
+      { ...story, storyCountry: "ARG", type: "bonus", title: "TRES LETRAS", themes: ["Humor"] },
+    ],
+  });
+
+  assert.deepEqual(await listStoryCountsByCountry(db), [
+    { country: "AR", count: 2 },
+    { country: "BR", count: 2 },
+    { country: "MX", count: 1 },
+  ]);
+});
+
+test("devuelve una lista vacía si no hay Historias para contar por país", async () => {
+  assert.deepEqual(await listStoryCountsByCountry(db), []);
 });

@@ -50,6 +50,9 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
+      cobe:
+        specifier: ^2.1.0
+        version: 2.1.0
       drizzle-orm:
         specifier: 1.0.0-rc.6
         version: 1.0.0-rc.6(@libsql/client@0.18.0)(zod@4.6.7)
@@ -1240,6 +1243,9 @@ packages:
     resolution: {integrity: sha512-wm10E6iuJ37rALOw3D+3cfaXXZSLNMh2uxpQn3dNICqfJM59yXqgbA9/9Iiz155j5kYNLdK6WreNdW3NQtx3OQ==}
     engines: {node: '>=22'}
     hasBin: true
+
+  cobe@2.1.0:
+    resolution: {integrity: sha512-SeuXUbk4woQiazPQgNlwpDn/s+F3l6J7mSQGgCW10A6U5EiWDsKTdvKqY7fP6v/WJxSZWo0zPBRwNlqbQyLuMg==}
 
   commander@14.0.3:
     resolution: {integrity: sha512-H+y0Jo/T1RZ9qPP4Eh1pkcQcLRglraJaSLoyOtHxu6AapkjWVCy2Sit1QQ4x3Dng8qDlSsZEet7g5Pq06MvTgw==}
@@ -2851,6 +2857,8 @@ snapshots:
   clsx@2.1.1: {}
 
   cn@0.5.2: {}
+
+  cobe@2.1.0: {}
 
   commander@14.0.3: {}
 

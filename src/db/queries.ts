@@ -1,7 +1,9 @@
 import {
   and,
+  asc,
   count,
   countDistinct,
+  desc,
   EmptyFilter,
   eq,
   exists,
@@ -83,6 +85,18 @@ export async function listStoryCountries(db: Db) {
   return rows
     .map(({ country }) => country)
     .filter((country): country is string => country !== null && /^[A-Z]{2}$/.test(country));
+}
+
+export async function listStoryCountsByCountry(db: Db) {
+  const rows = await db
+    .select({ country: stories.storyCountry, count: count() })
+    .from(stories)
+    .where(isNotNull(stories.storyCountry))
+    .groupBy(stories.storyCountry)
+    .orderBy(desc(count()), asc(stories.storyCountry));
+  return rows.flatMap(({ country, count }) =>
+    country !== null && /^[A-Z]{2}$/.test(country) ? [{ country, count }] : [],
+  );
 }
 
 export function listStoriesPage(

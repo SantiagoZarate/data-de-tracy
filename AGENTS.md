@@ -23,7 +23,7 @@ Use oxlint (`pnpm lint`, `pnpm lint:fix`) and oxfmt (`pnpm format`, `pnpm format
 ## Language
 
 - **English:** code identifiers, source file and directory names, `package.json` scripts, database tables and columns, `AGENTS.md`, and `design.md`.
-- **Spanish:** site URLs (including route directories such as `app/historias/[id]`), UI copy, CLI messages, LLM prompts, comments, other project documentation, commits, and pull requests.
+- **Spanish:** site URLs (including route directories such as `app/anecdotas/[id]`), UI copy, CLI messages, LLM prompts, comments, other project documentation, commits, and pull requests.
 - Keep stored values shown in the UI in Spanish, using the [glossary](GLOSSARY.md) for story types (`principal`, `bonus`) and themes.
 
 ## GitHub

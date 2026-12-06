@@ -8,7 +8,7 @@ import { getStoryById, listStoriesWithSharedThemes } from "@/src/db/queries.ts";
 import { db } from "@/src/db/server.ts";
 import { CountryFlag, countryNames } from "@/src/ui/country-flag.tsx";
 import { StoryMentions } from "@/src/ui/story-mentions.tsx";
-import { storyPageHref } from "@/src/ui/story-page-url.ts";
+import { STORIES_PATH, storyDetailHref, storyPageHref } from "@/src/ui/story-page-url.ts";
 import { StoryRatingPreview } from "@/src/ui/story-rating-preview.tsx";
 import { StoryVideo } from "@/src/ui/story-video.tsx";
 import { storyYoutubeUrl } from "@/src/ui/story-youtube-url.ts";
@@ -23,11 +23,11 @@ async function getStoryDetail(id: number) {
   return { story, relatedStories };
 }
 
-export default function StoryPage({ params }: PageProps<"/historias/[id]">) {
+export default function StoryPage({ params }: PageProps<"/anecdotas/[id]">) {
   return (
     <main className="page-shell">
       <header className="page-header">
-        <Button render={<TransitionLink href="/" />}>
+        <Button render={<TransitionLink href={STORIES_PATH} />}>
           <svg
             aria-hidden="true"
             className="size-4 shrink-0"
@@ -51,7 +51,7 @@ export default function StoryPage({ params }: PageProps<"/historias/[id]">) {
   );
 }
 
-async function StoryDetail({ params }: Pick<PageProps<"/historias/[id]">, "params">) {
+async function StoryDetail({ params }: Pick<PageProps<"/anecdotas/[id]">, "params">) {
   const { id } = await params;
   const storyId = Number(id);
   if (!Number.isSafeInteger(storyId) || storyId < 1 || String(storyId) !== id) notFound();
@@ -143,7 +143,7 @@ async function StoryDetail({ params }: Pick<PageProps<"/historias/[id]">, "param
             {relatedStories.map((related) => (
               <li key={related.id}>
                 <TransitionLink
-                  href={`/historias/${related.id}`}
+                  href={storyDetailHref(related.id)}
                   className="card-link grid items-start gap-3 p-2 @min-[12rem]/related:grid-cols-[6rem_minmax(0,1fr)]"
                 >
                   <Image
